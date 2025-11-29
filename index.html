@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Pokémon 句子戰鬥訓練場</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Google Fonts: Pixel Style -->
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=VT323&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'DotGothic16', sans-serif;
+            overflow: hidden;
+            background-color: #202020;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Custom Animations */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+        
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-5px) rotate(-5deg); }
+            50% { transform: translateX(5px) rotate(5deg); }
+            75% { transform: translateX(-5px) rotate(-5deg); }
+            100% { transform: translateX(0); }
+        }
+
+        @keyframes bounce-hit {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        @keyframes flash-red {
+            0%, 100% { filter: brightness(1); opacity: 1; }
+            50% { filter: sepia(1) hue-rotate(-50deg) saturate(5) brightness(0.8); opacity: 0.7; }
+        }
+
+        @keyframes particle-rise {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-40px) scale(0); opacity: 0; }
+        }
+
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        .animate-shake { animation: shake 0.5s ease-in-out; }
+        .animate-hit { animation: bounce-hit 0.3s ease-in-out; }
+        .animate-damage { animation: flash-red 0.4s ease-in-out; }
+
+        .pixel-border {
+            box-shadow: 
+                -2px 0 0 0 black,
+                2px 0 0 0 black,
+                0 -2px 0 0 black,
+                0 2px 0 0 black;
+            margin: 2px;
+        }
+        @media (min-width: 768px) {
+            .pixel-border {
+                box-shadow: 
+                    -4px 0 0 0 black,
+                    4px 0 0 0 black,
+                    0 -4px 0 0 black,
+                    0 4px 0 0 black;
+                margin: 4px;
+            }
+        }
+
+        /* Scrollbar for word bank */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #374151;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #9CA3AF;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- Configuration & Data ---
+
+        const CATEGORIES = {
+            PURPLE: { id: 'time', label: '時 (Time)', color: 'bg-purple-500', border: 'border-purple-700', text: 'text-purple-300', icon: '🕒' },
+            GREEN: { id: 'person', label: '人 (Person)', color: 'bg-green-500', border: 'border-green-700', text: 'text-green-300', icon: '👤' },
+            RED: { id: 'place', label: '地 (Place)', color: 'bg-red-500', border: 'border-red-700', text: 'text-red-300', icon: '🏠' },
+            YELLOW: { id: 'event', label: '事 (Event)', color: 'bg-yellow-500', border: 'border-yellow-700', text: 'text-yellow-300', icon: '✨' },
+        };
+
+        const WORD_BANK = [
+            // Time (Purple)
+            { text: "今天", type: 'time' }, { text: "早上", type: 'time' }, { text: "下午", type: 'time' }, 
+            { text: "晚上", type: 'time' }, { text: "星期日", type: 'time' },
+            // Person (Green)
+            { text: "小明", type: 'person' }, { text: "小華", type: 'person' }, { text: "老師", type: 'person' }, 
+            { text: "媽媽", type: 'person' }, { text: "爸爸", type: 'person' },
+            // Place (Red)
+            { text: "市場", type: 'place' }, { text: "城市", type: 'place' }, { text: "學校", type: 'place' }, 
+            { text: "教室", type: 'place' }, { text: "公園", type: 'place' }, { text: "禮堂", type: 'place' },
+            // Event (Yellow)
+            { text: "表演", type: 'event' }, { text: "領獎", type: 'event' }, { text: "拍照", type: 'event' }, 
+            { text: "唱歌", type: 'event' }, { text: "跑步", type: 'event' }, { text: "畫畫", type: 'event' }, 
+            { text: "寫字", type: 'event' }, { text: "玩球", type: 'event' }, { text: "活動", type: 'event' }, 
+            { text: "欣賞", type: 'event' }
+        ];
+
+        const POKEMON_IDS = [
+            { id: 94, type: 'ghost', nameTw: '耿鬼', slot: 'time', emoji: '👻' },
+            { id: 252, type: 'grass', nameTw: '木守宮', slot: 'person', emoji: '🦎' },
+            { id: 4, type: 'fire', nameTw: '小火龍', slot: 'place', emoji: '🔥' },
+            { id: 25, type: 'electric', nameTw: '皮卡丘', slot: 'event', emoji: '⚡' }
+        ];
+
+        const BACKGROUNDS = {
+            FOREST: { name: '迷霧森林', class: 'bg-emerald-900', gradient: 'from-emerald-800 to-green-900' },
+        };
+
+        // --- Audio Helper ---
+        const playSound = (type) => {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                
+                const ctx = new AudioContext();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                const now = ctx.currentTime;
+                
+                if (type === 'success') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(500, now);
+                    osc.frequency.exponentialRampToValueAtTime(1000, now + 0.1);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                } else if (type === 'error') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.linearRampToValueAtTime(100, now + 0.2);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                } else if (type === 'select') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(400, now);
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                }
+            } catch (e) {
+                // Ignore audio errors
+            }
+        };
+
+        // --- Components ---
+
+        const ParticleEffect = ({ type }) => {
+            const colors = {
+                ghost: 'bg-purple-400',
+                grass: 'bg-green-400',
+                fire: 'bg-red-400',
+                electric: 'bg-yellow-300'
+            };
+            
+            const particles = Array.from({ length: 4 }).map((_, i) => ({
+                id: i,
+                left: `${Math.random() * 80 + 10}%`,
+                delay: `${Math.random() * 2}s`,
+                duration: `${1 + Math.random()}s`
+            }));
+
+            return (
+                <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                    {particles.map(p => (
+                        <div 
+                            key={p.id}
+                            className={`absolute w-1.5 h-1.5 md:w-2 md:h-2 rounded-full opacity-0 ${colors[type] || 'bg-white'}`}
+                            style={{
+                                left: p.left,
+                                bottom: '0',
+                                animation: `particle-rise ${p.duration} infinite linear`,
+                                animationDelay: p.delay
+                            }}
+                        />
+                    ))}
+                </div>
+            );
+        };
+
+        const HPBar = ({ current, max }) => {
+            const percentage = Math.max(0, Math.min(100, (current / max) * 100));
+            let color = 'bg-green-500';
+            if (percentage < 50) color = 'bg-yellow-400';
+            if (percentage < 20) color = 'bg-red-500';
+
+            return (
+                <div className="w-full bg-gray-800 border-2 border-gray-600 rounded p-0.5 mt-1 relative">
+                    <div className="h-1.5 md:h-3 w-full bg-gray-900 rounded-sm overflow-hidden">
+                        <div 
+                            className={`h-full ${color} transition-all duration-500 ease-out`}
+                            style={{ width: `${percentage}%` }}
+                        />
+                    </div>
+                </div>
+            );
+        };
+
+        const PokemonCard = ({ pokemon, slotType, onDrop, currentWord, selectedWord, onSlotClick }) => {
+            const [animState, setAnimState] = useState(''); 
+            const [imgError, setImgError] = useState(false);
+            const isTarget = useRef(false);
+
+            let categoryData;
+            if (slotType === 'time') categoryData = CATEGORIES.PURPLE;
+            if (slotType === 'person') categoryData = CATEGORIES.GREEN;
+            if (slotType === 'place') categoryData = CATEGORIES.RED;
+            if (slotType === 'event') categoryData = CATEGORIES.YELLOW;
+            
+            useEffect(() => {
+                if (pokemon.lastAction === 'heal') {
+                    setAnimState('attack');
+                    setTimeout(() => setAnimState(''), 500);
+                } else if (pokemon.lastAction === 'damage') {
+                    setAnimState('damage');
+                    setTimeout(() => setAnimState(''), 500);
+                }
+            }, [pokemon.lastAction, pokemon.hp]);
+
+            const handleDragOver = (e) => { e.preventDefault(); isTarget.current = true; };
+            const handleDragLeave = () => { isTarget.current = false; };
+            const handleDropInternal = (e) => {
+                e.preventDefault();
+                isTarget.current = false;
+                const wordData = JSON.parse(e.dataTransfer.getData("text/plain"));
+                onDrop(pokemon.id, wordData);
+            };
+
+            const handleTapInternal = () => {
+                if(selectedWord) onSlotClick(pokemon.id);
+            }
+
+            const spriteUrl = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/${pokemon.apiId}.gif`;
+            const isHighlight = selectedWord && !currentWord;
+
+            return (
+                <div className="flex flex-col items-center w-full mx-auto relative group">
+                    
+                    {/* Floating Info Card */}
+                    <div className="bg-gray-800/80 border md:border-2 border-white text-white px-1 py-0.5 md:px-2 md:py-1 rounded w-full text-center backdrop-blur-sm z-10">
+                        <div className="flex justify-between items-baseline">
+                            <span className="font-bold text-[9px] md:text-lg tracking-tight">{pokemon.nameTw}</span>
+                        </div>
+                        <HPBar current={pokemon.hp} max={pokemon.maxHp} />
+                    </div>
+
+                    {/* Sprite Area - Reduced size on mobile for 4-col layout */}
+                    <div className={`relative w-16 h-16 md:w-40 md:h-40 flex items-end justify-center transition-transform duration-300
+                        ${animState === 'attack' ? 'animate-hit' : 'animate-float'}
+                        ${animState === 'damage' ? 'animate-damage' : ''}
+                    `}>
+                        <ParticleEffect type={pokemon.type} />
+                        
+                        {!imgError ? (
+                            <img 
+                                src={spriteUrl} 
+                                alt={pokemon.nameTw} 
+                                className="h-full object-contain drop-shadow-2xl rendering-pixelated"
+                                onError={() => setImgError(true)} 
+                            />
+                        ) : (
+                            <div className="text-[40px] md:text-[100px] leading-none filter drop-shadow-lg select-none transform hover:scale-110 transition-transform cursor-help" title="Offline Mode">
+                                {pokemon.emoji}
+                            </div>
+                        )}
+                        
+                        {animState === 'attack' && (
+                            <div className="absolute top-0 text-green-400 font-bold text-xs md:text-xl animate-bounce z-20">+HP!</div>
+                        )}
+                        {animState === 'damage' && (
+                            <div className="absolute top-0 text-red-500 font-bold text-xs md:text-xl animate-bounce z-20">-HP!</div>
+                        )}
+                    </div>
+
+                    {/* Drop Zone */}
+                    <div className="mt-1 md:mt-4 w-full flex flex-col items-center gap-1 md:gap-2">
+                        <div className={`text-[8px] md:text-sm font-bold px-1 md:px-2 py-0.5 rounded-full ${categoryData.color} text-white shadow-lg`}>
+                            {categoryData.label}
+                        </div>
+                        
+                        <div 
+                            onDragOver={handleDragOver}
+                            onDragLeave={handleDragLeave}
+                            onDrop={handleDropInternal}
+                            onClick={handleTapInternal}
+                            className={`
+                                w-full h-10 md:h-16 rounded md:rounded-lg border-2 md:border-4 transition-all duration-300 flex items-center justify-center relative cursor-pointer overflow-hidden
+                                ${currentWord ? 'border-solid bg-white/20' : 'bg-black/30 border-dashed'}
+                                ${isHighlight ? 'animate-pulse bg-white/10 scale-105 ring-1 md:ring-2 ring-white' : ''}
+                                ${categoryData.border}
+                            `}
+                        >
+                            {currentWord ? (
+                                <span className={`text-xs md:text-2xl font-bold text-white drop-shadow-md animate-hit`}>
+                                    {currentWord}
+                                </span>
+                            ) : (
+                                <span className="text-white/30 text-[8px] md:text-xs text-center px-0.5 pointer-events-none leading-tight">
+                                    {isHighlight ? "點擊!" : "填入"}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const DraggableWord = ({ word, isSelected, onSelect }) => {
+            const handleDragStart = (e) => {
+                e.dataTransfer.setData("text/plain", JSON.stringify(word));
+                onSelect(word); 
+            };
+
+            let colorClass = 'bg-gray-600 border-gray-500';
+            if (word.type === 'time') colorClass = 'bg-purple-600 border-purple-400 hover:bg-purple-500';
+            if (word.type === 'person') colorClass = 'bg-green-600 border-green-400 hover:bg-green-500';
+            if (word.type === 'place') colorClass = 'bg-red-600 border-red-400 hover:bg-red-500';
+            if (word.type === 'event') colorClass = 'bg-yellow-600 border-yellow-400 hover:bg-yellow-500';
+
+            return (
+                <div 
+                    draggable 
+                    onDragStart={handleDragStart}
+                    onClick={() => onSelect(word)}
+                    className={`
+                        pixel-border ${colorClass} text-white px-2 py-1.5 md:px-4 md:py-2 cursor-pointer active:scale-95
+                        font-bold text-sm md:text-lg inline-block m-1 md:m-2 select-none transition-all duration-200 shadow-lg
+                        ${isSelected ? 'ring-2 md:ring-4 ring-white scale-110 z-10 brightness-110' : ''}
+                    `}
+                >
+                    {word.text}
+                </div>
+            );
+        };
+
+        // --- Main App ---
+
+        const App = () => {
+            const [pokemons, setPokemons] = useState([]);
+            const [currentBg, setCurrentBg] = useState(BACKGROUNDS.FOREST);
+            const [loading, setLoading] = useState(true);
+            const [score, setScore] = useState(0);
+            const [selectedWord, setSelectedWord] = useState(null);
+
+            useEffect(() => {
+                const initPokemons = POKEMON_IDS.map((p, index) => ({
+                    id: index,
+                    apiId: p.id,
+                    nameTw: p.nameTw,
+                    type: p.type,
+                    slotType: p.slot,
+                    hp: 50,
+                    maxHp: 100,
+                    currentWord: null,
+                    lastAction: null
+                }));
+                setPokemons(initPokemons);
+                setLoading(false);
+            }, []);
+
+            const handleAction = (pokemonId, wordData) => {
+                setPokemons(prev => prev.map(p => {
+                    if (p.id !== pokemonId) return p;
+                    const isMatch = p.slotType === wordData.type;
+                    
+                    if (isMatch) {
+                        playSound('success');
+                        setScore(s => s + 100);
+                        return { ...p, hp: Math.min(p.maxHp, p.hp + 20), currentWord: wordData.text, lastAction: 'heal' };
+                    } else {
+                        playSound('error');
+                        return { ...p, hp: Math.max(0, p.hp - 15), lastAction: 'damage' };
+                    }
+                }));
+
+                setTimeout(() => {
+                    setPokemons(prev => prev.map(p => p.id === pokemonId ? { ...p, lastAction: null } : p));
+                }, 500);
+                setSelectedWord(null);
+            };
+
+            const handleDrop = (pokemonId, wordData) => { handleAction(pokemonId, wordData); };
+            const handleSlotClick = (pokemonId) => { if (selectedWord) handleAction(pokemonId, selectedWord); };
+            const handleWordSelect = (word) => {
+                if (selectedWord && selectedWord.text === word.text) {
+                    setSelectedWord(null);
+                } else {
+                    playSound('select');
+                    setSelectedWord(word);
+                }
+            };
+
+            if (loading) return <div className="text-white text-center mt-20 text-2xl">Loading...</div>;
+
+            return (
+                <div className={`relative w-full h-[100dvh] flex flex-col bg-gradient-to-b ${currentBg.gradient}`}>
+                    
+                    {/* Header */}
+                    <div className="flex-none p-2 md:p-4 flex justify-end items-center z-50">
+                        <div className="text-yellow-400 font-bold text-sm md:text-xl drop-shadow-md bg-black/40 px-3 py-1 rounded-full border border-white/20">
+                            SCORE: {score}
+                        </div>
+                    </div>
+
+                    {/* Battle Area - Fixed Layout for Sentence Structure */}
+                    <div className="flex-1 flex items-center justify-center w-full px-1 md:px-8">
+                        {/* Always grid-cols-4 for sentence structure */}
+                        <div className="grid grid-cols-4 gap-1 md:gap-4 w-full max-w-7xl mx-auto items-center">
+                            {pokemons.map(p => (
+                                <PokemonCard 
+                                    key={p.id} 
+                                    pokemon={p} 
+                                    slotType={p.slotType} 
+                                    onDrop={handleDrop}
+                                    onSlotClick={handleSlotClick}
+                                    currentWord={p.currentWord}
+                                    selectedWord={selectedWord}
+                                />
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Word Bank - Fixed Height */}
+                    <div className="flex-none h-[35vh] md:h-[25vh] bg-gray-900/95 border-t-2 md:border-t-4 border-white backdrop-blur-md flex flex-col z-40 shadow-[0_-5px_15px_rgba(0,0,0,0.5)]">
+                        <div className="px-2 py-1 md:px-4 md:py-2 bg-black/40 text-gray-400 text-xs md:text-sm flex justify-between items-center">
+                            <span>
+                                {selectedWord 
+                                    ? <span className="text-white animate-pulse">👉 點擊上方空格!</span> 
+                                    : "點擊詞語 -> 點擊空格"}
+                            </span>
+                            <div className="flex gap-2 text-[10px] md:text-xs opacity-70">
+                                <span className="text-purple-400">●時</span>
+                                <span className="text-green-400">●人</span>
+                                <span className="text-red-400">●地</span>
+                                <span className="text-yellow-400">●事</span>
+                            </div>
+                        </div>
+                        <div className="flex-1 p-2 md:p-4 overflow-y-auto custom-scroll text-center pb-8 content-start">
+                            {WORD_BANK.map((word, idx) => (
+                                <DraggableWord 
+                                    key={idx} 
+                                    word={word} 
+                                    isSelected={selectedWord && selectedWord.text === word.text}
+                                    onSelect={handleWordSelect}
+                                />
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
